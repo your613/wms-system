@@ -1,0 +1,1853 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CJ대한통운 WMS 시스템 v3.0</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .rack-item {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .rack-empty {
+            background: linear-gradient(135deg, #f3f4f6, #e5e7eb);
+            border: 2px dashed #d1d5db;
+        }
+        .rack-occupied {
+            background: linear-gradient(135deg, #dbeafe, #bfdbfe);
+            border: 2px solid #3b82f6;
+        }
+        .rack-selected {
+            background: linear-gradient(135deg, #fef3c7, #fde68a);
+            border: 2px solid #f59e0b;
+            transform: scale(1.05);
+        }
+        .rack-warning {
+            background: linear-gradient(135deg, #fef3c7, #fde68a);
+            border: 2px solid #f59e0b;
+            animation: pulse 2s infinite;
+        }
+        .rack-critical {
+            background: linear-gradient(135deg, #fee2e2, #fecaca);
+            border: 2px solid #ef4444;
+            animation: pulse 2s infinite;
+        }
+        .tab-active {
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+            color: white;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+        .alert-notification {
+            animation: slideIn 0.5s ease-out;
+        }
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        .notification-badge {
+            animation: bounce 1s infinite;
+        }
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-10px); }
+            60% { transform: translateY(-5px); }
+        }
+        .login-container {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .permission-badge {
+            font-size: 0.75rem;
+            padding: 0.25rem 0.5rem;
+        }
+        
+        /* 반응형 스타일 */
+        @media (max-width: 768px) {
+            .container {
+                padding-left: 1rem;
+                padding-right: 1rem;
+            }
+            
+            .grid-cols-5 {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            
+            .grid-cols-4 {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+            
+            .grid-cols-3 {
+                grid-template-columns: repeat(1, minmax(0, 1fr));
+            }
+            
+            .text-2xl {
+                font-size: 1.5rem;
+            }
+            
+            .text-xl {
+                font-size: 1.25rem;
+            }
+            
+            .hidden-mobile {
+                display: none;
+            }
+            
+            .tab-btn {
+                padding: 0.5rem 1rem;
+                font-size: 0.875rem;
+            }
+            
+            .mobile-scroll {
+                overflow-x: auto;
+                white-space: nowrap;
+            }
+            
+            .mobile-scroll .tab-btn {
+                display: inline-block;
+                white-space: nowrap;
+            }
+        }
+        
+        @media (max-width: 640px) {
+            .grid-cols-2 {
+                grid-template-columns: repeat(1, minmax(0, 1fr));
+            }
+            
+            .flex-col-mobile {
+                flex-direction: column;
+            }
+            
+            .space-x-4-mobile > * + * {
+                margin-left: 0;
+                margin-top: 1rem;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- 로그인 화면 -->
+    <div id="loginScreen" class="login-container flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8">
+            <div class="text-center mb-8">
+                <div class="w-20 h-20 bg-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                    <span class="text-white font-bold text-3xl">WMS</span>
+                </div>
+                <h1 class="text-2xl font-bold text-gray-800">CJ대한통운</h1>
+                <p class="text-gray-600">창고관리시스템 v3.0</p>
+                <p class="text-sm text-gray-500 mt-2">권한 기반 접근 제어</p>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">사용자 ID</label>
+                    <input type="text" id="loginUserId" placeholder="사용자 ID를 입력하세요" 
+                           class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">비밀번호</label>
+                    <input type="password" id="loginPassword" placeholder="비밀번호를 입력하세요" 
+                           class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                </div>
+                <button onclick="login()" 
+                        class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-4 rounded-lg transition-colors">
+                    로그인
+                </button>
+            </div>
+            
+            <div class="mt-8 p-4 bg-gray-50 rounded-lg">
+                <h4 class="font-medium text-gray-800 mb-2">테스트 계정</h4>
+                <div class="text-sm text-gray-600 space-y-1">
+                    <p><strong>관리자:</strong> admin / admin123</p>
+                    <p><strong>편집자:</strong> editor / edit123</p>
+                    <p><strong>조회자:</strong> viewer / view123</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 메인 애플리케이션 -->
+    <div id="mainApp" class="hidden">
+        <!-- 알림 컨테이너 -->
+        <div id="alertContainer" class="fixed top-4 right-4 z-50 space-y-2 max-w-sm"></div>
+
+        <!-- 헤더 -->
+        <header class="bg-white shadow-lg border-b-4 border-blue-600">
+            <div class="container mx-auto px-4 sm:px-6 py-4">
+                <div class="flex items-center justify-between flex-wrap gap-4">
+                    <div class="flex items-center space-x-4">
+                        <div class="w-10 h-10 sm:w-12 sm:h-12 bg-blue-600 rounded-lg flex items-center justify-center">
+                            <span class="text-white font-bold text-lg sm:text-xl">WMS</span>
+                        </div>
+                        <div>
+                            <h1 class="text-lg sm:text-2xl font-bold text-gray-800">CJ대한통운 WMS v3.0</h1>
+                            <p class="text-sm text-gray-600 hidden sm:block">Warehouse Management System</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <div class="text-right hidden-mobile">
+                            <div class="text-sm text-gray-500" id="currentTime"></div>
+                            <div class="text-lg font-semibold text-blue-600">총 렉: <span id="totalRacks">0</span>개</div>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <div class="text-right">
+                                <div class="text-sm font-medium text-gray-800" id="currentUser"></div>
+                                <div class="text-xs" id="userRole"></div>
+                            </div>
+                            <button onclick="showAlertSummary()" class="flex items-center space-x-2 bg-red-100 hover:bg-red-200 text-red-800 px-2 sm:px-3 py-2 rounded-lg transition-colors">
+                                <span>⚠️</span>
+                                <span class="hidden sm:inline">알림</span>
+                                <span id="alertBadge" class="bg-red-600 text-white text-xs px-2 py-1 rounded-full notification-badge hidden">0</span>
+                            </button>
+                            <button onclick="logout()" class="bg-gray-500 hover:bg-gray-600 text-white px-2 sm:px-3 py-2 rounded-lg transition-colors text-sm">
+                                로그아웃
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- 탭 네비게이션 -->
+        <nav class="bg-white shadow-sm">
+            <div class="container mx-auto px-4 sm:px-6">
+                <div class="flex space-x-1 mobile-scroll">
+                    <button onclick="showTab('rack-management')" class="tab-btn px-3 sm:px-6 py-3 font-medium rounded-t-lg transition-all" id="tab-rack-management">
+                        📦 <span class="hidden sm:inline">렉 관리</span>
+                    </button>
+                    <button onclick="showTab('inbound')" class="tab-btn px-3 sm:px-6 py-3 font-medium rounded-t-lg transition-all" id="tab-inbound">
+                        📥 <span class="hidden sm:inline">입고</span>
+                    </button>
+                    <button onclick="showTab('inventory')" class="tab-btn px-3 sm:px-6 py-3 font-medium rounded-t-lg transition-all" id="tab-inventory">
+                        📊 <span class="hidden sm:inline">렉 현황</span>
+                    </button>
+                    <button onclick="showTab('outbound')" class="tab-btn px-3 sm:px-6 py-3 font-medium rounded-t-lg transition-all" id="tab-outbound">
+                        📤 <span class="hidden sm:inline">출고</span>
+                    </button>
+                    <button onclick="showTab('alerts')" class="tab-btn px-3 sm:px-6 py-3 font-medium rounded-t-lg transition-all relative" id="tab-alerts">
+                        ⚠️ <span class="hidden sm:inline">재고 알림</span>
+                        <span id="alertTabBadge" class="absolute -top-1 -right-1 bg-red-600 text-white text-xs px-2 py-1 rounded-full notification-badge hidden">0</span>
+                    </button>
+                    <button onclick="showTab('history')" class="tab-btn px-3 sm:px-6 py-3 font-medium rounded-t-lg transition-all" id="tab-history">
+                        📋 <span class="hidden sm:inline">이력</span>
+                    </button>
+                    <button onclick="showTab('users')" class="tab-btn px-3 sm:px-6 py-3 font-medium rounded-t-lg transition-all" id="tab-users">
+                        👥 <span class="hidden sm:inline">사용자</span>
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- 메인 컨텐츠 -->
+        <main class="container mx-auto px-4 sm:px-6 py-4 sm:py-8">
+            <!-- 렉 관리 탭 -->
+            <div id="rack-management" class="tab-content">
+                <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6 mb-6">
+                    <h2 class="text-lg sm:text-xl font-bold mb-4 flex items-center">
+                        <span class="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center mr-3">📦</span>
+                        렉 추가
+                    </h2>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">렉 이름/번호</label>
+                            <input type="text" id="rackName" placeholder="예: A-1, 냉동창고-1, 3F-우측" 
+                                   class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">위치 설명</label>
+                            <input type="text" id="rackLocation" placeholder="예: 1층 좌측, 냉동구역" 
+                                   class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                        </div>
+                        <div class="flex items-end">
+                            <button onclick="addRack()" id="addRackBtn"
+                                    class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition-colors">
+                                렉 추가
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 렉 목록 -->
+                <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6">
+                    <h3 class="text-lg font-bold mb-4">등록된 렉 목록</h3>
+                    <div id="rackList" class="space-y-2"></div>
+                </div>
+            </div>
+
+            <!-- 입고 탭 -->
+            <div id="inbound" class="tab-content hidden">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- 입고 정보 입력 -->
+                    <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6">
+                        <h2 class="text-lg sm:text-xl font-bold mb-4 flex items-center">
+                            <span class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center mr-3">📥</span>
+                            입고 정보 입력
+                        </h2>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">품목명</label>
+                                <input type="text" id="itemName" placeholder="예: 삼성 갤럭시 S24" 
+                                       class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">품목코드</label>
+                                <input type="text" id="itemCode" placeholder="예: ITEM-001" 
+                                       class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">수량</label>
+                                    <input type="number" id="itemQuantity" min="1" value="1" 
+                                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">단위</label>
+                                    <select id="itemUnit" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                                        <option value="개">개</option>
+                                        <option value="박스">박스</option>
+                                        <option value="팔레트">팔레트</option>
+                                        <option value="kg">kg</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        안전재고 (최소 수량) 
+                                        <span class="text-xs text-gray-500">⚠️ 알림 기준</span>
+                                    </label>
+                                    <input type="number" id="safetyStock" min="0" value="10" 
+                                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        위험재고 (임계 수량) 
+                                        <span class="text-xs text-gray-500">🚨 긴급 알림</span>
+                                    </label>
+                                    <input type="number" id="criticalStock" min="0" value="5" 
+                                           class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">입고일</label>
+                                <input type="date" id="inboundDate" 
+                                       class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div class="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                                <p class="text-sm text-yellow-800">
+                                    <strong>선택된 렉:</strong> <span id="selectedRackName">렉을 선택해주세요</span>
+                                </p>
+                            </div>
+                            <button onclick="processInbound()" id="inboundBtn"
+                                    class="w-full bg-green-600 hover:bg-green-700 text-white font-medium py-3 px-4 rounded-lg transition-colors">
+                                입고 등록
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 렉 선택 그리드 -->
+                    <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6">
+                        <h3 class="text-lg font-bold mb-4">렉 선택 (빈 렉만 표시)</h3>
+                        <div id="inboundRackGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 렉 현황 탭 -->
+            <div id="inventory" class="tab-content hidden">
+                <!-- 통계 카드 -->
+                <div class="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
+                    <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6">
+                        <div class="flex items-center">
+                            <div class="w-10 h-10 sm:w-12 sm:h-12 bg-blue-100 rounded-lg flex items-center justify-center mr-3 sm:mr-4">
+                                <span class="text-xl sm:text-2xl">📦</span>
+                            </div>
+                            <div>
+                                <p class="text-xs sm:text-sm text-gray-600">전체 렉</p>
+                                <p class="text-lg sm:text-2xl font-bold text-blue-600" id="totalRacksCount">0</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6">
+                        <div class="flex items-center">
+                            <div class="w-10 h-10 sm:w-12 sm:h-12 bg-green-100 rounded-lg flex items-center justify-center mr-3 sm:mr-4">
+                                <span class="text-xl sm:text-2xl">✅</span>
+                            </div>
+                            <div>
+                                <p class="text-xs sm:text-sm text-gray-600">사용중 렉</p>
+                                <p class="text-lg sm:text-2xl font-bold text-green-600" id="occupiedRacksCount">0</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6">
+                        <div class="flex items-center">
+                            <div class="w-10 h-10 sm:w-12 sm:h-12 bg-gray-100 rounded-lg flex items-center justify-center mr-3 sm:mr-4">
+                                <span class="text-xl sm:text-2xl">⭕</span>
+                            </div>
+                            <div>
+                                <p class="text-xs sm:text-sm text-gray-600">빈 렉</p>
+                                <p class="text-lg sm:text-2xl font-bold text-gray-600" id="emptyRacksCount">0</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6">
+                        <div class="flex items-center">
+                            <div class="w-10 h-10 sm:w-12 sm:h-12 bg-yellow-100 rounded-lg flex items-center justify-center mr-3 sm:mr-4">
+                                <span class="text-xl sm:text-2xl">⚠️</span>
+                            </div>
+                            <div>
+                                <p class="text-xs sm:text-sm text-gray-600">안전재고 미달</p>
+                                <p class="text-lg sm:text-2xl font-bold text-yellow-600" id="warningStockCount">0</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6">
+                        <div class="flex items-center">
+                            <div class="w-10 h-10 sm:w-12 sm:h-12 bg-red-100 rounded-lg flex items-center justify-center mr-3 sm:mr-4">
+                                <span class="text-xl sm:text-2xl">🚨</span>
+                            </div>
+                            <div>
+                                <p class="text-xs sm:text-sm text-gray-600">위험재고 미달</p>
+                                <p class="text-lg sm:text-2xl font-bold text-red-600" id="criticalStockCount">0</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 렉 현황 그리드 -->
+                <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6">
+                    <h2 class="text-lg sm:text-xl font-bold mb-4">렉 현황</h2>
+                    <div id="inventoryRackGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"></div>
+                </div>
+            </div>
+
+            <!-- 출고 탭 -->
+            <div id="outbound" class="tab-content hidden">
+                <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6">
+                    <h2 class="text-lg sm:text-xl font-bold mb-4 flex items-center">
+                        <span class="w-8 h-8 bg-red-100 rounded-lg flex items-center justify-center mr-3">📤</span>
+                        출고 처리
+                    </h2>
+                    <div id="outboundItemList" class="space-y-4"></div>
+                </div>
+            </div>
+
+            <!-- 재고 알림 탭 -->
+            <div id="alerts" class="tab-content hidden">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- 알림 설정 -->
+                    <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6">
+                        <h2 class="text-lg sm:text-xl font-bold mb-4 flex items-center">
+                            <span class="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center mr-3">⚙️</span>
+                            알림 설정
+                        </h2>
+                        <div class="space-y-4">
+                            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                                <div>
+                                    <h4 class="font-medium text-gray-900">실시간 알림</h4>
+                                    <p class="text-sm text-gray-600">재고 부족 시 즉시 알림</p>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="realTimeAlerts" class="sr-only peer" checked>
+                                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                                </label>
+                            </div>
+                            <div class="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
+                                <div>
+                                    <h4 class="font-medium text-gray-900">소리 알림</h4>
+                                    <p class="text-sm text-gray-600">알림 발생 시 소리 재생</p>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="soundAlerts" class="sr-only peer">
+                                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                                </label>
+                            </div>
+                            <div class="p-4 bg-blue-50 rounded-lg">
+                                <h4 class="font-medium text-blue-900 mb-2">알림 기준 안내</h4>
+                                <div class="text-sm text-blue-800 space-y-1">
+                                    <p>⚠️ <strong>안전재고 미달:</strong> 현재 수량이 안전재고보다 적을 때</p>
+                                    <p>🚨 <strong>위험재고 미달:</strong> 현재 수량이 위험재고보다 적을 때</p>
+                                </div>
+                            </div>
+                            <button onclick="testAlert()" 
+                                    class="w-full bg-orange-600 hover:bg-orange-700 text-white font-medium py-2 px-4 rounded-lg transition-colors">
+                                🔔 알림 테스트
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 현재 알림 목록 -->
+                    <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6">
+                        <h3 class="text-lg font-bold mb-4 flex items-center justify-between">
+                            <span>현재 알림 목록</span>
+                            <button onclick="clearAllAlerts()" 
+                                    class="text-sm bg-gray-500 hover:bg-gray-600 text-white px-3 py-1 rounded-lg transition-colors">
+                                모두 지우기
+                            </button>
+                        </h3>
+                        <div id="currentAlerts" class="space-y-3"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 이력 탭 -->
+            <div id="history" class="tab-content hidden">
+                <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6">
+                    <h2 class="text-lg sm:text-xl font-bold mb-4 flex items-center">
+                        <span class="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center mr-3">📋</span>
+                        입출고 이력
+                    </h2>
+                    <div class="mb-4 flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-4">
+                        <button onclick="exportHistory()" 
+                                class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg transition-colors">
+                            📊 엑셀 내보내기
+                        </button>
+                        <button onclick="clearHistory()" id="clearHistoryBtn"
+                                class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-colors">
+                            🗑️ 이력 초기화
+                        </button>
+                    </div>
+                    <div id="historyList" class="space-y-3"></div>
+                </div>
+            </div>
+
+            <!-- 사용자 관리 탭 -->
+            <div id="users" class="tab-content hidden">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- 사용자 추가 -->
+                    <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6">
+                        <h2 class="text-lg sm:text-xl font-bold mb-4 flex items-center">
+                            <span class="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center mr-3">👤</span>
+                            사용자 추가
+                        </h2>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">사용자 ID</label>
+                                <input type="text" id="newUserId" placeholder="사용자 ID를 입력하세요" 
+                                       class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">사용자 이름</label>
+                                <input type="text" id="newUserName" placeholder="사용자 이름을 입력하세요" 
+                                       class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">비밀번호</label>
+                                <input type="password" id="newUserPassword" placeholder="비밀번호를 입력하세요" 
+                                       class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-2">권한</label>
+                                <select id="newUserRole" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                                    <option value="viewer">조회자 (읽기 전용)</option>
+                                    <option value="editor">편집자 (읽기/쓰기)</option>
+                                    <option value="admin">관리자 (모든 권한)</option>
+                                </select>
+                            </div>
+                            <button onclick="addUser()" id="addUserBtn"
+                                    class="w-full bg-green-600 hover:bg-green-700 text-white font-medium py-2 px-4 rounded-lg transition-colors">
+                                사용자 추가
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 사용자 목록 -->
+                    <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6">
+                        <h3 class="text-lg font-bold mb-4">사용자 목록</h3>
+                        <div id="userList" class="space-y-3"></div>
+                    </div>
+                </div>
+
+                <!-- 권한 설명 -->
+                <div class="bg-white rounded-xl shadow-lg p-4 sm:p-6 mt-6">
+                    <h3 class="text-lg font-bold mb-4">권한 설명</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="p-4 bg-blue-50 rounded-lg">
+                            <h4 class="font-medium text-blue-900 mb-2">👁️ 조회자 (Viewer)</h4>
+                            <ul class="text-sm text-blue-800 space-y-1">
+                                <li>• 모든 데이터 조회 가능</li>
+                                <li>• 통계 및 현황 확인</li>
+                                <li>• 이력 조회</li>
+                                <li>• 알림 확인</li>
+                                <li>• 데이터 수정/삭제 불가</li>
+                            </ul>
+                        </div>
+                        <div class="p-4 bg-green-50 rounded-lg">
+                            <h4 class="font-medium text-green-900 mb-2">✏️ 편집자 (Editor)</h4>
+                            <ul class="text-sm text-green-800 space-y-1">
+                                <li>• 조회자 권한 포함</li>
+                                <li>• 렉 추가/삭제</li>
+                                <li>• 입고/출고 처리</li>
+                                <li>• 재고 관리</li>
+                                <li>• 알림 설정</li>
+                                <li>• 사용자 관리 불가</li>
+                            </ul>
+                        </div>
+                        <div class="p-4 bg-red-50 rounded-lg">
+                            <h4 class="font-medium text-red-900 mb-2">👑 관리자 (Admin)</h4>
+                            <ul class="text-sm text-red-800 space-y-1">
+                                <li>• 편집자 권한 포함</li>
+                                <li>• 사용자 추가/삭제</li>
+                                <li>• 권한 변경</li>
+                                <li>• 시스템 설정</li>
+                                <li>• 데이터 초기화</li>
+                                <li>• 모든 기능 접근</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // 전역 변수
+        let racks = JSON.parse(localStorage.getItem('wms_racks')) || [];
+        let inventory = JSON.parse(localStorage.getItem('wms_inventory')) || [];
+        let history = JSON.parse(localStorage.getItem('wms_history')) || [];
+        let alerts = JSON.parse(localStorage.getItem('wms_alerts')) || [];
+        let users = JSON.parse(localStorage.getItem('wms_users')) || [
+            { id: 'admin', name: '관리자', password: 'admin123', role: 'admin' },
+            { id: 'editor', name: '편집자', password: 'edit123', role: 'editor' },
+            { id: 'viewer', name: '조회자', password: 'view123', role: 'viewer' }
+        ];
+        let alertSettings = JSON.parse(localStorage.getItem('wms_alert_settings')) || {
+            realTimeAlerts: true,
+            soundAlerts: false
+        };
+        let currentUser = JSON.parse(localStorage.getItem('wms_current_user')) || null;
+        let selectedRack = null;
+
+        // 권한 정의
+        const permissions = {
+            viewer: {
+                canView: true,
+                canEdit: false,
+                canDelete: false,
+                canManageUsers: false
+            },
+            editor: {
+                canView: true,
+                canEdit: true,
+                canDelete: true,
+                canManageUsers: false
+            },
+            admin: {
+                canView: true,
+                canEdit: true,
+                canDelete: true,
+                canManageUsers: true
+            }
+        };
+
+        // 초기화
+        document.addEventListener('DOMContentLoaded', function() {
+            // 사용자 데이터 저장
+            localStorage.setItem('wms_users', JSON.stringify(users));
+            
+            // 로그인 상태 확인
+            if (currentUser) {
+                showMainApp();
+            } else {
+                showLoginScreen();
+            }
+            
+            // Enter 키로 로그인
+            document.getElementById('loginPassword').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    login();
+                }
+            });
+        });
+
+        // 로그인 화면 표시
+        function showLoginScreen() {
+            document.getElementById('loginScreen').classList.remove('hidden');
+            document.getElementById('mainApp').classList.add('hidden');
+        }
+
+        // 메인 앱 표시
+        function showMainApp() {
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('mainApp').classList.remove('hidden');
+            
+            // 오늘 날짜 설정
+            const today = new Date().toISOString().split('T')[0];
+            const inboundDateInput = document.getElementById('inboundDate');
+            if (inboundDateInput) {
+                inboundDateInput.value = today;
+            }
+            
+            // 시간 업데이트
+            updateTime();
+            setInterval(updateTime, 1000);
+            
+            // 사용자 정보 표시
+            updateUserInfo();
+            
+            // 알림 설정 로드
+            loadAlertSettings();
+            
+            // 첫 번째 탭 활성화
+            showTab('rack-management');
+            
+            // 데이터 로드
+            updateDisplay();
+            
+            // 권한에 따른 UI 업데이트
+            updateUIByPermission();
+            
+            // 주기적 알림 체크 (30초마다)
+            setInterval(checkStockAlerts, 30000);
+            
+            // 초기 알림 체크
+            checkStockAlerts();
+        }
+
+        // 로그인
+        function login() {
+            const userId = document.getElementById('loginUserId').value.trim();
+            const password = document.getElementById('loginPassword').value.trim();
+            
+            if (!userId || !password) {
+                alert('사용자 ID와 비밀번호를 입력해주세요.');
+                return;
+            }
+            
+            const user = users.find(u => u.id === userId && u.password === password);
+            
+            if (user) {
+                currentUser = { id: user.id, name: user.name, role: user.role };
+                localStorage.setItem('wms_current_user', JSON.stringify(currentUser));
+                
+                // 입력 필드 초기화
+                document.getElementById('loginUserId').value = '';
+                document.getElementById('loginPassword').value = '';
+                
+                showMainApp();
+            } else {
+                alert('잘못된 사용자 ID 또는 비밀번호입니다.');
+            }
+        }
+
+        // 로그아웃
+        function logout() {
+            if (confirm('로그아웃 하시겠습니까?')) {
+                currentUser = null;
+                localStorage.removeItem('wms_current_user');
+                showLoginScreen();
+            }
+        }
+
+        // 사용자 정보 업데이트
+        function updateUserInfo() {
+            if (currentUser) {
+                document.getElementById('currentUser').textContent = currentUser.name;
+                
+                const roleText = {
+                    admin: '👑 관리자',
+                    editor: '✏️ 편집자', 
+                    viewer: '👁️ 조회자'
+                };
+                
+                const roleColor = {
+                    admin: 'text-red-600',
+                    editor: 'text-green-600',
+                    viewer: 'text-blue-600'
+                };
+                
+                const roleElement = document.getElementById('userRole');
+                roleElement.textContent = roleText[currentUser.role];
+                roleElement.className = `text-xs ${roleColor[currentUser.role]}`;
+            }
+        }
+
+        // 권한 확인
+        function hasPermission(action) {
+            if (!currentUser) return false;
+            return permissions[currentUser.role][action];
+        }
+
+        // 권한에 따른 UI 업데이트
+        function updateUIByPermission() {
+            const canEdit = hasPermission('canEdit');
+            const canDelete = hasPermission('canDelete');
+            const canManageUsers = hasPermission('canManageUsers');
+            
+            // 편집 불가능한 요소들 비활성화
+            const editElements = [
+                'addRackBtn', 'inboundBtn', 'addUserBtn', 'clearHistoryBtn'
+            ];
+            
+            editElements.forEach(id => {
+                const element = document.getElementById(id);
+                if (element) {
+                    if (!canEdit && id !== 'addUserBtn') {
+                        element.disabled = true;
+                        element.classList.add('opacity-50', 'cursor-not-allowed');
+                        element.onclick = () => alert('편집 권한이 없습니다.');
+                    } else if (!canManageUsers && id === 'addUserBtn') {
+                        element.disabled = true;
+                        element.classList.add('opacity-50', 'cursor-not-allowed');
+                        element.onclick = () => alert('사용자 관리 권한이 없습니다.');
+                    }
+                }
+            });
+            
+            // 사용자 관리 탭 숨기기
+            if (!canManageUsers) {
+                document.getElementById('tab-users').style.display = 'none';
+            }
+            
+            // 입력 필드 비활성화
+            if (!canEdit) {
+                const inputs = document.querySelectorAll('input[type="text"], input[type="number"], input[type="date"], select');
+                inputs.forEach(input => {
+                    if (!input.id.includes('login') && !input.id.includes('alert')) {
+                        input.disabled = true;
+                        input.classList.add('opacity-50');
+                    }
+                });
+            }
+        }
+
+        // 사용자 추가
+        function addUser() {
+            if (!hasPermission('canManageUsers')) {
+                alert('사용자 관리 권한이 없습니다.');
+                return;
+            }
+            
+            const userId = document.getElementById('newUserId').value.trim();
+            const userName = document.getElementById('newUserName').value.trim();
+            const password = document.getElementById('newUserPassword').value.trim();
+            const role = document.getElementById('newUserRole').value;
+            
+            if (!userId || !userName || !password) {
+                alert('모든 필드를 입력해주세요.');
+                return;
+            }
+            
+            if (users.find(u => u.id === userId)) {
+                alert('이미 존재하는 사용자 ID입니다.');
+                return;
+            }
+            
+            const newUser = { id: userId, name: userName, password: password, role: role };
+            users.push(newUser);
+            saveData();
+            
+            // 입력 필드 초기화
+            document.getElementById('newUserId').value = '';
+            document.getElementById('newUserName').value = '';
+            document.getElementById('newUserPassword').value = '';
+            document.getElementById('newUserRole').value = 'viewer';
+            
+            updateUserList();
+            alert('사용자가 추가되었습니다.');
+        }
+
+        // 사용자 삭제
+        function deleteUser(userId) {
+            if (!hasPermission('canManageUsers')) {
+                alert('사용자 관리 권한이 없습니다.');
+                return;
+            }
+            
+            if (userId === currentUser.id) {
+                alert('현재 로그인한 사용자는 삭제할 수 없습니다.');
+                return;
+            }
+            
+            if (confirm('정말로 이 사용자를 삭제하시겠습니까?')) {
+                users = users.filter(u => u.id !== userId);
+                saveData();
+                updateUserList();
+            }
+        }
+
+        // 사용자 권한 변경
+        function changeUserRole(userId, newRole) {
+            if (!hasPermission('canManageUsers')) {
+                alert('사용자 관리 권한이 없습니다.');
+                return;
+            }
+            
+            const user = users.find(u => u.id === userId);
+            if (user) {
+                user.role = newRole;
+                saveData();
+                updateUserList();
+                
+                // 현재 사용자의 권한이 변경된 경우
+                if (userId === currentUser.id) {
+                    currentUser.role = newRole;
+                    localStorage.setItem('wms_current_user', JSON.stringify(currentUser));
+                    updateUserInfo();
+                    updateUIByPermission();
+                }
+            }
+        }
+
+        // 사용자 목록 업데이트
+        function updateUserList() {
+            const container = document.getElementById('userList');
+            
+            if (users.length === 0) {
+                container.innerHTML = '<p class="text-center text-gray-500 py-8">등록된 사용자가 없습니다.</p>';
+                return;
+            }
+            
+            const roleText = {
+                admin: '👑 관리자',
+                editor: '✏️ 편집자',
+                viewer: '👁️ 조회자'
+            };
+            
+            const roleColor = {
+                admin: 'bg-red-100 text-red-800',
+                editor: 'bg-green-100 text-green-800',
+                viewer: 'bg-blue-100 text-blue-800'
+            };
+            
+            container.innerHTML = users.map(user => `
+                <div class="flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:bg-gray-50">
+                    <div class="flex-1">
+                        <div class="flex items-center space-x-3">
+                            <h4 class="font-medium text-gray-900">${user.name}</h4>
+                            <span class="permission-badge ${roleColor[user.role]} rounded-full">${roleText[user.role]}</span>
+                            ${user.id === currentUser.id ? '<span class="text-xs bg-yellow-100 text-yellow-800 px-2 py-1 rounded-full">현재 사용자</span>' : ''}
+                        </div>
+                        <p class="text-sm text-gray-500">ID: ${user.id}</p>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        ${hasPermission('canManageUsers') ? `
+                            <select onchange="changeUserRole('${user.id}', this.value)" 
+                                    class="text-sm border border-gray-300 rounded px-2 py-1"
+                                    ${user.id === currentUser.id ? 'disabled' : ''}>
+                                <option value="viewer" ${user.role === 'viewer' ? 'selected' : ''}>조회자</option>
+                                <option value="editor" ${user.role === 'editor' ? 'selected' : ''}>편집자</option>
+                                <option value="admin" ${user.role === 'admin' ? 'selected' : ''}>관리자</option>
+                            </select>
+                            ${user.id !== currentUser.id ? `
+                                <button onclick="deleteUser('${user.id}')" 
+                                        class="text-red-600 hover:text-red-800 p-2 rounded-lg hover:bg-red-50 transition-colors">
+                                    🗑️
+                                </button>
+                            ` : ''}
+                        ` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 시간 업데이트
+        function updateTime() {
+            const now = new Date();
+            const timeElement = document.getElementById('currentTime');
+            if (timeElement) {
+                timeElement.textContent = now.toLocaleString('ko-KR');
+            }
+        }
+
+        // 알림 설정 로드
+        function loadAlertSettings() {
+            const realTimeAlertsEl = document.getElementById('realTimeAlerts');
+            const soundAlertsEl = document.getElementById('soundAlerts');
+            
+            if (realTimeAlertsEl) realTimeAlertsEl.checked = alertSettings.realTimeAlerts;
+            if (soundAlertsEl) soundAlertsEl.checked = alertSettings.soundAlerts;
+            
+            // 이벤트 리스너 추가
+            if (realTimeAlertsEl) realTimeAlertsEl.addEventListener('change', saveAlertSettings);
+            if (soundAlertsEl) soundAlertsEl.addEventListener('change', saveAlertSettings);
+        }
+
+        // 알림 설정 저장
+        function saveAlertSettings() {
+            alertSettings = {
+                realTimeAlerts: document.getElementById('realTimeAlerts').checked,
+                soundAlerts: document.getElementById('soundAlerts').checked
+            };
+            localStorage.setItem('wms_alert_settings', JSON.stringify(alertSettings));
+        }
+
+        // 데이터 저장
+        function saveData() {
+            localStorage.setItem('wms_racks', JSON.stringify(racks));
+            localStorage.setItem('wms_inventory', JSON.stringify(inventory));
+            localStorage.setItem('wms_history', JSON.stringify(history));
+            localStorage.setItem('wms_alerts', JSON.stringify(alerts));
+            localStorage.setItem('wms_users', JSON.stringify(users));
+        }
+
+        // 재고 알림 체크
+        function checkStockAlerts() {
+            if (!alertSettings.realTimeAlerts) return;
+            
+            const newAlerts = [];
+            const currentTime = new Date().toISOString();
+            
+            inventory.forEach(item => {
+                const warningLevel = getStockWarningLevel(item);
+                
+                if (warningLevel !== 'normal') {
+                    // 기존 알림이 있는지 확인
+                    const existingAlert = alerts.find(alert => 
+                        alert.itemId === item.id && alert.level === warningLevel
+                    );
+                    
+                    if (!existingAlert) {
+                        const alert = {
+                            id: Date.now().toString() + Math.random(),
+                            itemId: item.id,
+                            itemName: item.itemName,
+                            itemCode: item.itemCode,
+                            rackName: item.rackName,
+                            currentQuantity: item.quantity,
+                            unit: item.unit,
+                            level: warningLevel,
+                            safetyStock: item.safetyStock,
+                            criticalStock: item.criticalStock,
+                            timestamp: currentTime,
+                            acknowledged: false
+                        };
+                        
+                        newAlerts.push(alert);
+                        alerts.push(alert);
+                    }
+                }
+            });
+            
+            // 새로운 알림이 있으면 표시
+            if (newAlerts.length > 0) {
+                newAlerts.forEach(alert => showAlert(alert));
+                saveData();
+                updateAlertDisplay();
+            }
+            
+            // 해결된 알림 제거
+            alerts = alerts.filter(alert => {
+                const item = inventory.find(i => i.id === alert.itemId);
+                if (!item) return false; // 품목이 삭제된 경우
+                
+                const currentLevel = getStockWarningLevel(item);
+                return currentLevel === alert.level; // 레벨이 같으면 유지
+            });
+            
+            saveData();
+            updateAlertDisplay();
+        }
+
+        // 재고 경고 레벨 확인
+        function getStockWarningLevel(item) {
+            if (!item.criticalStock && !item.safetyStock) return 'normal';
+            
+            if (item.criticalStock && item.quantity <= item.criticalStock) {
+                return 'critical';
+            } else if (item.safetyStock && item.quantity <= item.safetyStock) {
+                return 'warning';
+            }
+            return 'normal';
+        }
+
+        // 알림 표시
+        function showAlert(alert) {
+            const container = document.getElementById('alertContainer');
+            const alertElement = document.createElement('div');
+            
+            const isCritical = alert.level === 'critical';
+            const bgColor = isCritical ? 'bg-red-500' : 'bg-yellow-500';
+            const icon = isCritical ? '🚨' : '⚠️';
+            const title = isCritical ? '위험재고 미달' : '안전재고 미달';
+            
+            alertElement.className = `alert-notification ${bgColor} text-white p-4 rounded-lg shadow-lg max-w-sm`;
+            alertElement.innerHTML = `
+                <div class="flex items-start justify-between">
+                    <div class="flex items-start space-x-3">
+                        <span class="text-2xl">${icon}</span>
+                        <div>
+                            <h4 class="font-bold">${title}</h4>
+                            <p class="text-sm">${alert.itemName} (${alert.itemCode})</p>
+                            <p class="text-sm">렉: ${alert.rackName}</p>
+                            <p class="text-sm">현재: ${alert.currentQuantity}${alert.unit}</p>
+                            <p class="text-xs opacity-90">
+                                ${isCritical ? `위험재고: ${alert.criticalStock}${alert.unit}` : `안전재고: ${alert.safetyStock}${alert.unit}`}
+                            </p>
+                        </div>
+                    </div>
+                    <button onclick="this.parentElement.parentElement.remove()" 
+                            class="text-white hover:text-gray-200 text-xl">×</button>
+                </div>
+            `;
+            
+            container.appendChild(alertElement);
+            
+            // 소리 알림
+            if (alertSettings.soundAlerts) {
+                playAlertSound(isCritical);
+            }
+            
+            // 5초 후 자동 제거
+            setTimeout(() => {
+                if (alertElement.parentNode) {
+                    alertElement.remove();
+                }
+            }, 5000);
+        }
+
+        // 알림 소리 재생
+        function playAlertSound(isCritical) {
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.frequency.value = isCritical ? 800 : 600;
+                oscillator.type = 'sine';
+                
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+                
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.5);
+            } catch (error) {
+                console.log('Audio context not available');
+            }
+        }
+
+        // 알림 테스트
+        function testAlert() {
+            const testAlert = {
+                id: 'test',
+                itemName: '테스트 품목',
+                itemCode: 'TEST-001',
+                rackName: 'A-1',
+                currentQuantity: 3,
+                unit: '개',
+                level: 'critical',
+                criticalStock: 5,
+                timestamp: new Date().toISOString()
+            };
+            
+            showAlert(testAlert);
+        }
+
+        // 알림 디스플레이 업데이트
+        function updateAlertDisplay() {
+            const activeAlerts = alerts.filter(alert => !alert.acknowledged);
+            const alertCount = activeAlerts.length;
+            
+            // 배지 업데이트
+            const alertBadge = document.getElementById('alertBadge');
+            const alertTabBadge = document.getElementById('alertTabBadge');
+            
+            if (alertCount > 0) {
+                if (alertBadge) {
+                    alertBadge.textContent = alertCount;
+                    alertBadge.classList.remove('hidden');
+                }
+                if (alertTabBadge) {
+                    alertTabBadge.textContent = alertCount;
+                    alertTabBadge.classList.remove('hidden');
+                }
+            } else {
+                if (alertBadge) alertBadge.classList.add('hidden');
+                if (alertTabBadge) alertTabBadge.classList.add('hidden');
+            }
+            
+            // 현재 알림 목록 업데이트
+            updateCurrentAlerts();
+        }
+
+        // 현재 알림 목록 업데이트
+        function updateCurrentAlerts() {
+            const container = document.getElementById('currentAlerts');
+            if (!container) return;
+            
+            const activeAlerts = alerts.filter(alert => !alert.acknowledged);
+            
+            if (activeAlerts.length === 0) {
+                container.innerHTML = '<p class="text-center text-gray-500 py-8">현재 알림이 없습니다.</p>';
+                return;
+            }
+            
+            container.innerHTML = activeAlerts.map(alert => {
+                const isCritical = alert.level === 'critical';
+                const bgColor = isCritical ? 'bg-red-50 border-red-200' : 'bg-yellow-50 border-yellow-200';
+                const icon = isCritical ? '🚨' : '⚠️';
+                const title = isCritical ? '위험재고 미달' : '안전재고 미달';
+                
+                return `
+                    <div class="border ${bgColor} rounded-lg p-4">
+                        <div class="flex items-start justify-between">
+                            <div class="flex items-start space-x-3">
+                                <span class="text-2xl">${icon}</span>
+                                <div>
+                                    <h4 class="font-medium text-gray-900">${title}</h4>
+                                    <p class="text-sm text-gray-700">${alert.itemName} (${alert.itemCode})</p>
+                                    <p class="text-sm text-gray-600">렉: ${alert.rackName}</p>
+                                    <p class="text-sm text-gray-600">현재: ${alert.currentQuantity}${alert.unit}</p>
+                                    <p class="text-xs text-gray-500">
+                                        발생시간: ${new Date(alert.timestamp).toLocaleString('ko-KR')}
+                                    </p>
+                                </div>
+                            </div>
+                            <button onclick="acknowledgeAlert('${alert.id}')" 
+                                    class="bg-gray-500 hover:bg-gray-600 text-white text-sm px-3 py-1 rounded-lg transition-colors">
+                                확인
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 알림 확인 처리
+        function acknowledgeAlert(alertId) {
+            const alert = alerts.find(a => a.id === alertId);
+            if (alert) {
+                alert.acknowledged = true;
+                saveData();
+                updateAlertDisplay();
+            }
+        }
+
+        // 모든 알림 지우기
+        function clearAllAlerts() {
+            if (confirm('모든 알림을 지우시겠습니까?')) {
+                alerts = [];
+                saveData();
+                updateAlertDisplay();
+            }
+        }
+
+        // 알림 요약 표시
+        function showAlertSummary() {
+            const activeAlerts = alerts.filter(alert => !alert.acknowledged);
+            if (activeAlerts.length === 0) {
+                alert('현재 활성화된 알림이 없습니다.');
+                return;
+            }
+            
+            const criticalCount = activeAlerts.filter(a => a.level === 'critical').length;
+            const warningCount = activeAlerts.filter(a => a.level === 'warning').length;
+            
+            let message = `현재 알림 현황:\n`;
+            if (criticalCount > 0) message += `🚨 위험재고 미달: ${criticalCount}건\n`;
+            if (warningCount > 0) message += `⚠️ 안전재고 미달: ${warningCount}건\n`;
+            message += `\n자세한 내용은 '재고 알림' 탭에서 확인하세요.`;
+            
+            alert(message);
+        }
+
+        // 탭 전환
+        function showTab(tabName) {
+            // 권한 체크
+            if (tabName === 'users' && !hasPermission('canManageUsers')) {
+                alert('사용자 관리 권한이 없습니다.');
+                return;
+            }
+            
+            // 모든 탭 컨텐츠 숨기기
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.add('hidden');
+            });
+            
+            // 모든 탭 버튼 비활성화
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('tab-active');
+                btn.classList.add('bg-gray-100', 'text-gray-700', 'hover:bg-gray-200');
+            });
+            
+            // 선택된 탭 활성화
+            const tabContent = document.getElementById(tabName);
+            const tabButton = document.getElementById('tab-' + tabName);
+            
+            if (tabContent) tabContent.classList.remove('hidden');
+            if (tabButton) {
+                tabButton.classList.add('tab-active');
+                tabButton.classList.remove('bg-gray-100', 'text-gray-700', 'hover:bg-gray-200');
+            }
+            
+            // 탭별 데이터 업데이트
+            if (tabName === 'inventory') updateInventoryDisplay();
+            if (tabName === 'outbound') updateOutboundDisplay();
+            if (tabName === 'history') updateHistoryDisplay();
+            if (tabName === 'inbound') updateInboundRackGrid();
+            if (tabName === 'rack-management') updateRackList();
+            if (tabName === 'alerts') updateCurrentAlerts();
+            if (tabName === 'users') updateUserList();
+        }
+
+        // 렉 추가
+        function addRack() {
+            if (!hasPermission('canEdit')) {
+                alert('편집 권한이 없습니다.');
+                return;
+            }
+            
+            const name = document.getElementById('rackName').value.trim();
+            const location = document.getElementById('rackLocation').value.trim();
+            
+            if (!name) {
+                alert('렉 이름을 입력해주세요.');
+                return;
+            }
+            
+            // 중복 확인
+            if (racks.find(rack => rack.name === name)) {
+                alert('이미 존재하는 렉 이름입니다.');
+                return;
+            }
+            
+            const newRack = {
+                id: Date.now().toString(),
+                name: name,
+                location: location,
+                createdAt: new Date().toISOString(),
+                createdBy: currentUser.id
+            };
+            
+            racks.push(newRack);
+            saveData();
+            updateDisplay();
+            
+            // 입력 필드 초기화
+            document.getElementById('rackName').value = '';
+            document.getElementById('rackLocation').value = '';
+            
+            alert('렉이 추가되었습니다.');
+        }
+
+        // 렉 삭제
+        function deleteRack(rackId) {
+            if (!hasPermission('canDelete')) {
+                alert('삭제 권한이 없습니다.');
+                return;
+            }
+            
+            // 해당 렉에 재고가 있는지 확인
+            const hasInventory = inventory.some(item => item.rackId === rackId);
+            if (hasInventory) {
+                alert('재고가 있는 렉은 삭제할 수 없습니다.');
+                return;
+            }
+            
+            if (confirm('정말로 이 렉을 삭제하시겠습니까?')) {
+                racks = racks.filter(rack => rack.id !== rackId);
+                saveData();
+                updateDisplay();
+            }
+        }
+
+        // 렉 목록 업데이트
+        function updateRackList() {
+            const rackList = document.getElementById('rackList');
+            if (!rackList) return;
+            
+            if (racks.length === 0) {
+                rackList.innerHTML = '<p class="text-gray-500 text-center py-8">등록된 렉이 없습니다.</p>';
+                return;
+            }
+            
+            rackList.innerHTML = racks.map(rack => {
+                const rackInventory = inventory.filter(item => item.rackId === rack.id);
+                const hasInventory = rackInventory.length > 0;
+                
+                let statusBadge = '<span class="bg-gray-100 text-gray-800 text-xs px-2 py-1 rounded-full">빈 렉</span>';
+                
+                if (hasInventory) {
+                    const hasWarning = rackInventory.some(item => getStockWarningLevel(item) === 'warning');
+                    const hasCritical = rackInventory.some(item => getStockWarningLevel(item) === 'critical');
+                    
+                    if (hasCritical) {
+                        statusBadge = '<span class="bg-red-100 text-red-800 text-xs px-2 py-1 rounded-full">🚨 위험재고</span>';
+                    } else if (hasWarning) {
+                        statusBadge = '<span class="bg-yellow-100 text-yellow-800 text-xs px-2 py-1 rounded-full">⚠️ 안전재고 미달</span>';
+                    } else {
+                        statusBadge = '<span class="bg-blue-100 text-blue-800 text-xs px-2 py-1 rounded-full">사용중</span>';
+                    }
+                }
+                
+                return `
+                    <div class="flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:bg-gray-50">
+                        <div class="flex-1">
+                            <div class="flex items-center space-x-3">
+                                <h4 class="font-medium text-gray-900">${rack.name}</h4>
+                                ${statusBadge}
+                            </div>
+                            <p class="text-sm text-gray-500">${rack.location || '위치 정보 없음'}</p>
+                            <p class="text-xs text-gray-400">생성일: ${new Date(rack.createdAt).toLocaleDateString('ko-KR')}</p>
+                        </div>
+                        ${hasPermission('canDelete') ? `
+                            <button onclick="deleteRack('${rack.id}')" 
+                                    class="text-red-600 hover:text-red-800 p-2 rounded-lg hover:bg-red-50 transition-colors">
+                                🗑️
+                            </button>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 입고용 렉 그리드 업데이트
+        function updateInboundRackGrid() {
+            const grid = document.getElementById('inboundRackGrid');
+            if (!grid) return;
+            
+            const emptyRacks = racks.filter(rack => 
+                !inventory.some(item => item.rackId === rack.id)
+            );
+            
+            if (emptyRacks.length === 0) {
+                grid.innerHTML = '<p class="col-span-full text-center text-gray-500 py-8">사용 가능한 빈 렉이 없습니다.</p>';
+                return;
+            }
+            
+            grid.innerHTML = emptyRacks.map(rack => `
+                <div class="rack-item rack-empty p-4 rounded-lg text-center ${hasPermission('canEdit') ? '' : 'opacity-50 cursor-not-allowed'}" 
+                     onclick="${hasPermission('canEdit') ? `selectRack('${rack.id}', '${rack.name}')` : `alert('편집 권한이 없습니다.')`}">
+                    <div class="font-medium text-gray-700">${rack.name}</div>
+                    <div class="text-xs text-gray-500 mt-1">${rack.location || ''}</div>
+                    <div class="text-xs text-green-600 mt-2">✅ 사용가능</div>
+                </div>
+            `).join('');
+        }
+
+        // 렉 선택
+        function selectRack(rackId, rackName) {
+            if (!hasPermission('canEdit')) {
+                alert('편집 권한이 없습니다.');
+                return;
+            }
+            
+            // 기존 선택 해제
+            document.querySelectorAll('.rack-selected').forEach(el => {
+                el.classList.remove('rack-selected');
+                el.classList.add('rack-empty');
+            });
+            
+            // 새로운 렉 선택
+            event.target.classList.remove('rack-empty');
+            event.target.classList.add('rack-selected');
+            
+            selectedRack = { id: rackId, name: rackName };
+            document.getElementById('selectedRackName').textContent = rackName;
+        }
+
+        // 입고 처리
+        function processInbound() {
+            if (!hasPermission('canEdit')) {
+                alert('편집 권한이 없습니다.');
+                return;
+            }
+            
+            const itemName = document.getElementById('itemName').value.trim();
+            const itemCode = document.getElementById('itemCode').value.trim();
+            const quantity = parseInt(document.getElementById('itemQuantity').value);
+            const unit = document.getElementById('itemUnit').value;
+            const safetyStock = parseInt(document.getElementById('safetyStock').value) || 0;
+            const criticalStock = parseInt(document.getElementById('criticalStock').value) || 0;
+            const inboundDate = document.getElementById('inboundDate').value;
+            
+            if (!itemName || !itemCode || !quantity || !selectedRack) {
+                alert('모든 필드를 입력하고 렉을 선택해주세요.');
+                return;
+            }
+            
+            if (criticalStock > safetyStock && safetyStock > 0) {
+                alert('위험재고는 안전재고보다 작아야 합니다.');
+                return;
+            }
+            
+            // 재고 추가
+            const inventoryItem = {
+                id: Date.now().toString(),
+                itemName,
+                itemCode,
+                quantity,
+                unit,
+                safetyStock,
+                criticalStock,
+                rackId: selectedRack.id,
+                rackName: selectedRack.name,
+                inboundDate,
+                createdAt: new Date().toISOString(),
+                createdBy: currentUser.id
+            };
+            
+            inventory.push(inventoryItem);
+            
+            // 이력 추가
+            const historyItem = {
+                id: Date.now().toString(),
+                type: 'inbound',
+                itemName,
+                itemCode,
+                quantity,
+                unit,
+                rackName: selectedRack.name,
+                date: inboundDate,
+                timestamp: new Date().toISOString(),
+                userId: currentUser.id,
+                userName: currentUser.name
+            };
+            
+            history.unshift(historyItem);
+            
+            saveData();
+            updateDisplay();
+            
+            // 입고 후 즉시 알림 체크
+            setTimeout(checkStockAlerts, 100);
+            
+            // 입력 필드 초기화
+            document.getElementById('itemName').value = '';
+            document.getElementById('itemCode').value = '';
+            document.getElementById('itemQuantity').value = '1';
+            document.getElementById('safetyStock').value = '10';
+            document.getElementById('criticalStock').value = '5';
+            document.getElementById('inboundDate').value = new Date().toISOString().split('T')[0];
+            selectedRack = null;
+            document.getElementById('selectedRackName').textContent = '렉을 선택해주세요';
+            
+            // 렉 그리드 업데이트
+            updateInboundRackGrid();
+            
+            alert('입고가 완료되었습니다.');
+        }
+
+        // 재고 현황 업데이트
+        function updateInventoryDisplay() {
+            updateStats();
+            updateInventoryGrid();
+        }
+
+        // 통계 업데이트
+        function updateStats() {
+            const totalRacks = racks.length;
+            const occupiedRacks = new Set(inventory.map(item => item.rackId)).size;
+            const emptyRacks = totalRacks - occupiedRacks;
+            
+            let warningCount = 0;
+            let criticalCount = 0;
+            
+            inventory.forEach(item => {
+                const level = getStockWarningLevel(item);
+                if (level === 'warning') warningCount++;
+                if (level === 'critical') criticalCount++;
+            });
+            
+            const elements = {
+                totalRacksCount: totalRacks,
+                occupiedRacksCount: occupiedRacks,
+                emptyRacksCount: emptyRacks,
+                warningStockCount: warningCount,
+                criticalStockCount: criticalCount,
+                totalRacks: totalRacks
+            };
+            
+            Object.entries(elements).forEach(([id, value]) => {
+                const element = document.getElementById(id);
+                if (element) element.textContent = value;
+            });
+        }
+
+        // 재고 그리드 업데이트
+        function updateInventoryGrid() {
+            const grid = document.getElementById('inventoryRackGrid');
+            if (!grid) return;
+            
+            if (racks.length === 0) {
+                grid.innerHTML = '<p class="col-span-full text-center text-gray-500 py-8">등록된 렉이 없습니다.</p>';
+                return;
+            }
+            
+            grid.innerHTML = racks.map(rack => {
+                const rackInventory = inventory.filter(item => item.rackId === rack.id);
+                const isEmpty = rackInventory.length === 0;
+                
+                let rackClass = 'rack-empty';
+                let statusIcon = '';
+                
+                if (!isEmpty) {
+                    const hasWarning = rackInventory.some(item => getStockWarningLevel(item) === 'warning');
+                    const hasCritical = rackInventory.some(item => getStockWarningLevel(item) === 'critical');
+                    
+                    if (hasCritical) {
+                        rackClass = 'rack-critical';
+                        statusIcon = '🚨';
+                    } else if (hasWarning) {
+                        rackClass = 'rack-warning';
+                        statusIcon = '⚠️';
+                    } else {
+                        rackClass = 'rack-occupied';
+                        statusIcon = '✅';
+                    }
+                }
+                
+                return `
+                    <div class="rack-item ${rackClass} p-4 rounded-lg">
+                        <div class="font-medium text-gray-800 mb-2 flex items-center justify-between">
+                            <span class="text-sm">${rack.name}</span>
+                            ${statusIcon && `<span class="text-lg">${statusIcon}</span>`}
+                        </div>
+                        <div class="text-xs text-gray-600 mb-2">${rack.location || ''}</div>
+                        ${isEmpty ? 
+                            '<div class="text-xs text-gray-500">빈 렉</div>' : 
+                            `<div class="space-y-1">
+                                ${rackInventory.map(item => {
+                                    const level = getStockWarningLevel(item);
+                                    let textColor = 'text-gray-600';
+                                    if (level === 'critical') textColor = 'text-red-600';
+                                    else if (level === 'warning') textColor = 'text-yellow-600';
+                                    
+                                    return `
+                                        <div class="text-xs bg-white bg-opacity-50 p-2 rounded">
+                                            <div class="font-medium truncate">${item.itemName}</div>
+                                            <div class="${textColor} font-medium">${item.quantity}${item.unit}</div>
+                                            ${item.safetyStock ? `<div class="text-gray-500">안전: ${item.safetyStock}${item.unit}</div>` : ''}
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>`
+                        }
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 출고 화면 업데이트
+        function updateOutboundDisplay() {
+            const container = document.getElementById('outboundItemList');
+            if (!container) return;
+            
+            if (inventory.length === 0) {
+                container.innerHTML = '<p class="text-center text-gray-500 py-8">출고할 재고가 없습니다.</p>';
+                return;
+            }
+            
+            container.innerHTML = inventory.map(item => {
+                const warningLevel = getStockWarningLevel(item);
+                let alertBadge = '';
+                
+                if (warningLevel === 'critical') {
+                    alertBadge = '<span class="bg-red-100 text-red-800 text-xs px-2 py-1 rounded-full">🚨 위험재고</span>';
+                } else if (warningLevel === 'warning') {
+                    alertBadge = '<span class="bg-yellow-100 text-yellow-800 text-xs px-2 py-1 rounded-full">⚠️ 안전재고 미달</span>';
+                }
+                
+                return `
+                    <div class="border border-gray-200 rounded-lg p-4">
+                        <div class="flex items-center justify-between flex-col sm:flex-row space-y-4 sm:space-y-0">
+                            <div class="flex-1 w-full">
+                                <div class="flex items-center space-x-3 mb-2 flex-wrap">
+                                    <h4 class="font-medium text-gray-900">${item.itemName}</h4>
+                                    ${alertBadge}
+                                </div>
+                                <p class="text-sm text-gray-600">코드: ${item.itemCode} | 렉: ${item.rackName}</p>
+                                <p class="text-sm text-gray-500">입고일: ${item.inboundDate}</p>
+                                ${item.safetyStock ? `<p class="text-xs text-gray-500">안전재고: ${item.safetyStock}${item.unit}</p>` : ''}
+                                ${item.criticalStock ? `<p class="text-xs text-gray-500">위험재고: ${item.criticalStock}${item.unit}</p>` : ''}
+                            </div>
+                            <div class="flex items-center space-x-4 flex-col sm:flex-row space-y-2 sm:space-y-0">
+                                <div class="text-center">
+                                    <p class="text-sm text-gray-600">현재 수량</p>
+                                    <p class="text-lg font-bold text-blue-600">${item.quantity}${item.unit}</p>
+                                </div>
+                                <div>
+                                    <label class="block text-xs text-gray-600 mb-1">출고 수량</label>
+                                    <input type="number" min="1" max="${item.quantity}" value="${item.quantity}" 
+                                           id="outbound-${item.id}" 
+                                           class="w-20 px-2 py-1 border border-gray-300 rounded text-center"
+                                           ${!hasPermission('canEdit') ? 'disabled' : ''}>
+                                </div>
+                                <button onclick="processOutbound('${item.id}')" 
+                                        class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg transition-colors ${!hasPermission('canEdit') ? 'opacity-50 cursor-not-allowed' : ''}"
+                                        ${!hasPermission('canEdit') ? 'disabled' : ''}>
+                                    출고
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 출고 처리
+        function processOutbound(itemId) {
+            if (!hasPermission('canEdit')) {
+                alert('편집 권한이 없습니다.');
+                return;
+            }
+            
+            const item = inventory.find(i => i.id === itemId);
+            const outboundQuantity = parseInt(document.getElementById(`outbound-${itemId}`).value);
+            
+            if (!outboundQuantity || outboundQuantity <= 0) {
+                alert('출고 수량을 입력해주세요.');
+                return;
+            }
+            
+            if (outboundQuantity > item.quantity) {
+                alert('재고 수량보다 많이 출고할 수 없습니다.');
+                return;
+            }
+            
+            // 출고 후 재고 상태 체크
+            const remainingQuantity = item.quantity - outboundQuantity;
+            let warningMessage = '';
+            
+            if (item.criticalStock && remainingQuantity <= item.criticalStock) {
+                warningMessage = `\n⚠️ 출고 후 위험재고(${item.criticalStock}${item.unit}) 이하가 됩니다!`;
+            } else if (item.safetyStock && remainingQuantity <= item.safetyStock) {
+                warningMessage = `\n⚠️ 출고 후 안전재고(${item.safetyStock}${item.unit}) 이하가 됩니다!`;
+            }
+            
+            if (!confirm(`${item.itemName} ${outboundQuantity}${item.unit}를 출고하시겠습니까?${warningMessage}`)) {
+                return;
+            }
+            
+            // 이력 추가
+            const historyItem = {
+                id: Date.now().toString(),
+                type: 'outbound',
+                itemName: item.itemName,
+                itemCode: item.itemCode,
+                quantity: outboundQuantity,
+                unit: item.unit,
+                rackName: item.rackName,
+                date: new Date().toISOString().split('T')[0],
+                timestamp: new Date().toISOString(),
+                userId: currentUser.id,
+                userName: currentUser.name
+            };
+            
+            history.unshift(historyItem);
+            
+            // 재고 수량 조정
+            if (outboundQuantity === item.quantity) {
+                // 전체 출고 - 재고에서 제거
+                inventory = inventory.filter(i => i.id !== itemId);
+                // 관련 알림도 제거
+                alerts = alerts.filter(alert => alert.itemId !== itemId);
+            } else {
+                // 부분 출고 - 수량만 차감
+                item.quantity -= outboundQuantity;
+            }
+            
+            saveData();
+            updateDisplay();
+            updateOutboundDisplay();
+            
+            // 출고 후 즉시 알림 체크
+            setTimeout(checkStockAlerts, 100);
+            
+            alert('출고가 완료되었습니다.');
+        }
+
+        // 이력 화면 업데이트
+        function updateHistoryDisplay() {
+            const container = document.getElementById('historyList');
+            if (!container) return;
+            
+            if (history.length === 0) {
+                container.innerHTML = '<p class="text-center text-gray-500 py-8">이력이 없습니다.</p>';
+                return;
+            }
+            
+            container.innerHTML = history.map(item => {
+                const isInbound = item.type === 'inbound';
+                const bgColor = isInbound ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200';
+                const icon = isInbound ? '📥' : '📤';
+                const typeText = isInbound ? '입고' : '출고';
+                
+                return `
+                    <div class="border ${bgColor} rounded-lg p-4">
+                        <div class="flex items-center justify-between flex-col sm:flex-row space-y-2 sm:space-y-0">
+                            <div class="flex items-center space-x-3 w-full sm:w-auto">
+                                <span class="text-2xl">${icon}</span>
+                                <div class="flex-1">
+                                    <h4 class="font-medium text-gray-900">${item.itemName}</h4>
+                                    <p class="text-sm text-gray-600">
+                                        ${typeText} | ${item.quantity}${item.unit} | 렉: ${item.rackName}
+                                    </p>
+                                    ${item.userName ? `<p class="text-xs text-gray-500">처리자: ${item.userName}</p>` : ''}
+                                </div>
+                            </div>
+                            <div class="text-right text-sm text-gray-500">
+                                <p>${item.date}</p>
+                                <p>${new Date(item.timestamp).toLocaleTimeString('ko-KR')}</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 전체 디스플레이 업데이트
+        function updateDisplay() {
+            updateStats();
+            updateRackList();
+            updateInboundRackGrid();
+            updateInventoryDisplay();
+            updateOutboundDisplay();
+            updateHistoryDisplay();
+            updateAlertDisplay();
+            updateUserList();
+        }
+
+        // 이력 내보내기 (CSV)
+        function exportHistory() {
+            if (history.length === 0) {
+                alert('내보낼 이력이 없습니다.');
+                return;
+            }
+            
+            const headers = ['구분', '품목명', '품목코드', '수량', '단위', '렉', '날짜', '시간', '처리자'];
+            const csvContent = [
+                headers.join(','),
+                ...history.map(item => [
+                    item.type === 'inbound' ? '입고' : '출고',
+                    item.itemName,
+                    item.itemCode,
+                    item.quantity,
+                    item.unit,
+                    item.rackName,
+                    item.date,
+                    new Date(item.timestamp).toLocaleString('ko-KR'),
+                    item.userName || ''
+                ].join(','))
+            ].join('\n');
+            
+            const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `WMS_이력_${new Date().toISOString().split('T')[0]}.csv`;
+            link.click();
+        }
+
+        // 이력 초기화
+        function clearHistory() {
+            if (!hasPermission('canDelete')) {
+                alert('삭제 권한이 없습니다.');
+                return;
+            }
+            
+            if (confirm('모든 이력을 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.')) {
+                history = [];
+                saveData();
+                updateHistoryDisplay();
+                alert('이력이 초기화되었습니다.');
+            }
+        }
+    </script>
+</body>
+</html>
